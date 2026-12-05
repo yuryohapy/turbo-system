@@ -259,6 +259,7 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--sel);outline-of
 <dialog id="dlg"><div class="dlg" id="dlgBody"></div></dialog>
 <script>
 {
+const APPV='12/05 タイムライン';
 const Q=600,OT=300,HALF=1200,REG=2400,LS='lk-subs-v1';
 const ROSTER0=[[88,'Kai',1950,1],[17,'Tsuki',1860,1],[9,'Toa',1680,1],[7,'Mai',1590,1],[30,'Rei',1410,1],[10,'Raki',1320,1],[20,'Noa',1230,1],[15,'Chie',810,1],[52,'Rino',600,1],[13,'Seru',1500,1],[18,'Rai',480,1],[11,'Saku',420,1],[21,'Sun',330,1],[12,'Neo',60,1],[2,'Koko',0,1],[31,'Kou',0,1],[5,'Yura',0,0],[6,'Yuu',0,0],[14,'Hima',0,0],[28,'Rin',0,0]];
 const $=id=>document.getElementById(id);
@@ -800,7 +801,7 @@ function recentGames(){return allGames().slice(0,6)}
 function findGame(id){return allGames().find(x=>x.id===id)||loadHist().find(x=>x.id===id)}
 function dropCurrent(id){if(S.g.id!==id)return;S.g=newGame('');undoStack=[];selOut.clear();selIn.clear();saveLocal();render();renderStatus()}
 function renderHome(){
-  {const s=$('hTeam');s.innerHTML=S.teams.map(t=>`<option value="${esc(t.id)}"${t.id===S.tid?' selected':''}>${esc(t.name)}</option>`).join('');$('hSub').textContent=curTeam().name+' 出場時間・交代管理'}
+  {const s=$('hTeam');s.innerHTML=S.teams.map(t=>`<option value="${esc(t.id)}"${t.id===S.tid?' selected':''}>${esc(t.name)}</option>`).join('');$('hSub').textContent=curTeam().name+' 出場時間・交代管理　版 '+APPV}
   $('hSync').textContent=gOn()?(gMsg||'スプレッドシート連携中'):'この端末のみ保存';
   const b=$('hBody');
   if(homeView==='setup'){renderSetup(b);return}

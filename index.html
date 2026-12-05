@@ -236,7 +236,7 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--sel);outline-of
     <div class="clock"><span class="per d" id="per">Q1</span><button class="time d" id="time" title="残り時間を修正">10:00</button><button class="go" id="go">開始</button></div>
     <div class="team"><span class="lab" id="oppLab">相手</span><span class="sc d" id="scTh">0</span><div class="pb" data-side="them"><button data-v="1">+1</button><button data-v="2">+2</button><button data-v="3">+3</button></div><button class="tob" data-to="them">TO<span>残り<b id="toTh">2</b></span></button></div>
   </div>
-  <div class="tools"><button id="homeBtn">ホーム</button><button id="undo">取り消し</button><button id="pbp">記録の修正</button><button id="rtlBtn">タイムライン</button><button id="next">次のQへ</button><button id="exp">書き出し</button><button id="hist">試合一覧</button><button id="set">設定</button></div>
+  <div class="tools"><button id="homeBtn">ホーム</button><button id="undo">取り消し</button><button id="pbp">記録の修正</button><button id="next">次のQへ</button><button id="exp">書き出し</button><button id="hist">試合一覧</button><button id="set">設定</button></div>
 </header>
 <div class="demo" id="demo" hidden>サンプル試合を表示しています（数値は架空）。<button id="demoNew">新しい試合を始める</button></div>
 <div class="status"><span id="cloud">保存先を確認中</span><span class="lg"><i class="sw" style="background:var(--yel)"></i>目安−1分〜＋1分</span><span class="lg"><i class="sw" style="background:var(--red)"></i>目安＋1分超</span><span id="stintLg"></span><span class="kb">キー操作：Space 時計／Enter 交代確定／Esc 選択解除／Ctrl+Z 取り消し／1・2・3 自チーム得点／7・8・9 相手得点</span></div>
@@ -247,7 +247,7 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--sel);outline-of
     <div class="court" id="court"></div>
     <h2>ベンチ <span>タップで交代候補に選択</span></h2>
     <div class="bench" id="bench"></div>
-    <div class="panel" style="margin-top:16px;cursor:pointer" id="rtlPanel"><h2>ローテーションタイムライン <span>エンジ＝出場・グレー＝ベンチ・青線＝今。タップで拡大</span></h2><div class="rtl" id="rtlMain"></div></div>
+    <div class="panel" style="margin-top:16px" id="rtlPanel"><h2>ローテーションタイムライン <span>エンジ＝出場・グレー＝ベンチ・白＝まだ経過していない時間・青線＝今</span></h2><div class="rtl" id="rtlMain"></div></div>
   </section>
   <aside class="side">
     <div class="panel"><h2>出場時間ランキング <span id="tlNote"></span></h2><p class="rkh">色・差は「経過したQまでの目安ペース」との比較（黄＝目安±1分、赤＝目安＋1分超）</p><div id="tl"></div></div>
@@ -259,7 +259,7 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--sel);outline-of
 <dialog id="dlg"><div class="dlg" id="dlgBody"></div></dialog>
 <script>
 {
-const APPV='12/05 タイムライン';
+const APPV='12/05-2';
 const Q=600,OT=300,HALF=1200,REG=2400,LS='lk-subs-v1';
 const ROSTER0=[[88,'Kai',1950,1],[17,'Tsuki',1860,1],[9,'Toa',1680,1],[7,'Mai',1590,1],[30,'Rei',1410,1],[10,'Raki',1320,1],[20,'Noa',1230,1],[15,'Chie',810,1],[52,'Rino',600,1],[13,'Seru',1500,1],[18,'Rai',480,1],[11,'Saku',420,1],[21,'Sun',330,1],[12,'Neo',60,1],[2,'Koko',0,1],[31,'Kou',0,1],[5,'Yura',0,0],[6,'Yuu',0,0],[14,'Hima',0,0],[28,'Rin',0,0]];
 const $=id=>document.getElementById(id);
@@ -414,7 +414,7 @@ function render(){
   $('court').innerHTML=ch;
   $('courtHint').textContent=D.on.size<5?(5-D.on.size)+'人空き：ベンチをタップで即入場':'タップで交代候補（OUT）';
   $('bench').innerHTML=S.roster.filter(r=>r.dr&&!D.on.has(r.no)).map(r=>benchCard(D.M[r.no])).join('')||'<p class="note">登録選手がいません（設定で登録）。</p>';
-  renderSugg(D);renderTL(D);renderLU(D);{const el=dlg.open&&$('rtl');if(el)el.innerHTML=rtlSVG(D)}$('rtlMain').innerHTML=rtlSVG(D,null,22);
+  renderSugg(D);renderTL(D);renderLU(D);$('rtlMain').innerHTML=rtlSVG(D,null,22);
   const pend=selOut.size||selIn.size;$('pend').hidden=!pend;
   if(pend){$('pendTxt').innerHTML=`<b>OUT</b> ${[...selOut].map(n=>esc(label(n))).join('、')||'—'}　→　<b>IN</b> ${[...selIn].map(n=>esc(label(n))).join('、')||'—'}　<span class="na">（${pName(g.period)} 残り${fmtC(g.clock)}で記録）</span>`;$('pendOk').disabled=!(selOut.size===selIn.size&&selIn.size>0)}
 }
@@ -546,8 +546,6 @@ function openEv(idx,kind){const g=S.g,old=idx==null?null:g.events[idx];kind=old?
       if(ev.k==='pts')ev.on=[...onAt(E,ev)];
       selOut.clear();selIn.clear();afterEdit();openPbp(old?'修正しました。':'追加しました。')}})}
 $('pbp').onclick=()=>openPbp();
-$('rtlBtn').onclick=()=>openRtl();
-$('rtlPanel').onclick=()=>openRtl();
 
 $('court').addEventListener('click',ev=>{const b=ev.target.closest('.pc');if(!b||S.g.final)return;const n=+b.dataset.no;selOut.has(n)?selOut.delete(n):selOut.add(n);render()});
 $('bench').addEventListener('click',ev=>{const b=ev.target.closest('.pc');if(!b||S.g.final)return;const n=+b.dataset.no,D=derive();
@@ -613,19 +611,6 @@ function rtlSVG(D,title,rh){const g=S.g,P=Math.max(4,g.period),T=PSTART(P)+PLEN(
   const sum=R.reduce((a,r)=>a+(D.M[r.no]?D.M[r.no].tot:0),0);
   o.push(`<line x1="0" y1="${yb+6}" x2="${W}" y2="${yb+6}" stroke="${RT.line}"/><text x="4" y="${yb+28}" font-size="14" font-weight="700" fill="${RT.ink}">全選手の合計</text><text x="${W-6}" y="${yb+28}" font-size="15" font-weight="700" text-anchor="end" fill="${RT.ink}">${fmt(sum)}</text><text x="${W-80}" y="${yb+28}" font-size="12" text-anchor="end" fill="${RT.mute}">経過 ${fmt(now)} × 5人 ＝ ${fmt(now*5)}</text></svg>`);
   return o.join('')}
-const rtlTitle=()=>{const g=S.g,t=curTeam();return (t.short||t.name)+' vs '+(g.opp||'相手')+'　'+g.date+(g.final?'':'　（'+pName(g.period)+' 残り'+fmtC(g.clock)+'時点）')};
-const rtlLegend=()=>`<div class="rtlg"><span><i style="background:${RT.on};border-color:${RT.on}"></i>出場</span><span><i style="background:${RT.bench}"></i>ベンチ</span>${S.g.final?'':`<span><i style="background:#fff"></i>まだ経過していない時間</span><span><i style="background:${RT.now};border-color:${RT.now};width:3px"></i>今の時刻</span>`}<span>目盛りは各Qの残り時間（分）。右端は出場時間の合計</span></div>`;
-async function rtlImage(msgEl){const D=derive(),svg=rtlSVG(D,'ローテーションタイムライン　'+rtlTitle()),fn=`${fnTeam()}_タイムライン_${S.g.date}_${(S.g.opp||'試合').replace(/[\\/:*?"<>|]/g,'')}.png`;
-  const m=t=>{if(msgEl)msgEl.textContent=t};
-  try{const img=new Image();await new Promise((ok,ng)=>{img.onload=ok;img.onerror=ng;img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg.replace(/^<svg /,(()=>{const v=svg.match(/viewBox="0 0 (\d+) (\d+)"/);return '<svg width="'+v[1]+'" height="'+v[2]+'" '})()))});
-    const vb=svg.match(/viewBox="0 0 (\d+) (\d+)"/),c=document.createElement('canvas'),k=2;c.width=+vb[1]*k;c.height=+vb[2]*k;const cx=c.getContext('2d');cx.scale(k,k);cx.drawImage(img,0,0,+vb[1],+vb[2]);
-    const blob=await new Promise(r=>c.toBlob(r,'image/png'));const file=new File([blob],fn,{type:'image/png'});
-    if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file]});m('共有しました。')}catch(e){m(e&&e.name==='AbortError'?'共有をやめました。':'共有できませんでした。')}return}
-    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fn;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);m('画像を保存しました：'+fn)}
-  catch(e){m('画像を作れませんでした。')}}
-function openRtl(){const D=derive();
-  openDlg(`<h3 style="margin-bottom:4px">ローテーションタイムライン　<span class="na" style="font-size:14px;font-weight:400">${esc(rtlTitle())}</span></h3>${rtlLegend()}<div class="rtl" id="rtl">${rtlSVG(D)}</div><p class="msg" id="rtlMsg"></p><div class="dact" style="margin-top:8px"><button class="btn" id="rtlImg">画像で保存・共有</button><button class="btn pri" id="rtlX">閉じる</button></div>`,b=>{
-    b.querySelector('#rtlX').onclick=()=>dlg.close();b.querySelector('#rtlImg').onclick=()=>rtlImage(b.querySelector('#rtlMsg'))},true)}
 function gtLab(t,isEnd){const P=Math.max(4,S.g.period);for(let p=1;p<=P;p++){const a=PSTART(p),b=a+PLEN(p);if(isEnd?(t>a&&t<=b):(t>=a&&t<b))return pName(p)+' '+fmt(b-t)}return pName(P)+' 0:00'}
 function rtlSheets(D){const g=S.g,P=Math.max(4,g.period),T=PSTART(P)+PLEN(P),R=rtlPlayers(D);
   const iv=[['#','NAME','IN（Q 残り）','OUT（Q 残り）','出場時間','出場時間(分)']];
@@ -683,12 +668,10 @@ function sheets(){
 }
 const tsv=a=>a.map(r=>r.join('\t')).join('\n');
 $('exp').onclick=()=>{const g=S.g;
-  setTimeout(()=>dlg.classList.add('wide'),0);openDlg(`<h3>書き出し</h3><p class="note">シート：MIN（串刺し用の#・NAME・MIN・PM）／Q別／ラインナップ／交代ログ／タイムアウト／出場区間／タイムライン。</p><div class="dact" style="justify-content:flex-start"><button class="btn mar" id="x1">Excelファイルを保存</button><button class="btn" id="x2">MIN表をコピー（Excelに貼り付け）</button><button class="btn" id="cx">閉じる</button></div><p class="msg" id="xm"></p>
-  <h4>ローテーションタイムライン</h4>${rtlLegend()}<div class="rtl">${rtlSVG(derive())}</div><div class="dact" style="justify-content:flex-start"><button class="btn mar" id="xImg">画像で保存・共有</button></div><p class="msg" id="xImgMsg"></p>
+  openDlg(`<h3>書き出し</h3><p class="note">シート：MIN（串刺し用の#・NAME・MIN・PM）／Q別／ラインナップ／交代ログ／タイムアウト／出場区間／タイムライン。</p><div class="dact" style="justify-content:flex-start"><button class="btn mar" id="x1">Excelファイルを保存</button><button class="btn" id="x2">MIN表をコピー（Excelに貼り付け）</button><button class="btn" id="cx">閉じる</button></div><p class="msg" id="xm"></p>
   <h4>試合後レポート</h4><p class="note">LINEやメールに貼れる文章です。数字は記録からの自動集計で、評価の言葉は入れていません。</p><textarea id="xr" readonly style="width:100%;min-height:220px;font:14px/1.5 'Noto Sans JP',sans-serif;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)">${esc(report())}</textarea><div class="dact" style="justify-content:flex-start"><button class="btn mar" id="x3">レポートをコピー</button></div>`,b=>{
   const msg=t=>b.querySelector('#xm').textContent=t;
   b.querySelector('#cx').onclick=()=>dlg.close();
-  b.querySelector('#xImg').onclick=()=>rtlImage(b.querySelector('#xImgMsg'));
   b.querySelector('#x3').onclick=async()=>{const ta=b.querySelector('#xr');try{await navigator.clipboard.writeText(ta.value);msg('レポートをコピーしました。')}catch(e){ta.focus();ta.select();msg('自動でコピーできませんでした。文章が選択された状態なので、コピーしてください。')}};
   b.querySelector('#x2').onclick=async()=>{try{await navigator.clipboard.writeText(tsv(sheets().MIN));msg('コピーしました。Excelのセルに貼り付けてください。')}catch(e){msg('この画面ではコピーできませんでした。Excelファイルの保存を使ってください。')}};
   b.querySelector('#x1').onclick=async()=>{

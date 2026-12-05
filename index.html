@@ -247,6 +247,7 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--sel);outline-of
     <div class="court" id="court"></div>
     <h2>ベンチ <span>タップで交代候補に選択</span></h2>
     <div class="bench" id="bench"></div>
+    <div class="panel" style="margin-top:16px;cursor:pointer" id="rtlPanel"><h2>ローテーションタイムライン <span>エンジ＝出場・グレー＝ベンチ・青線＝今。タップで拡大</span></h2><div class="rtl" id="rtlMain"></div></div>
   </section>
   <aside class="side">
     <div class="panel"><h2>出場時間ランキング <span id="tlNote"></span></h2><p class="rkh">色・差は「経過したQまでの目安ペース」との比較（黄＝目安±1分、赤＝目安＋1分超）</p><div id="tl"></div></div>
@@ -412,7 +413,7 @@ function render(){
   $('court').innerHTML=ch;
   $('courtHint').textContent=D.on.size<5?(5-D.on.size)+'人空き：ベンチをタップで即入場':'タップで交代候補（OUT）';
   $('bench').innerHTML=S.roster.filter(r=>r.dr&&!D.on.has(r.no)).map(r=>benchCard(D.M[r.no])).join('')||'<p class="note">登録選手がいません（設定で登録）。</p>';
-  renderSugg(D);renderTL(D);renderLU(D);{const el=dlg.open&&$('rtl');if(el)el.innerHTML=rtlSVG(D)}
+  renderSugg(D);renderTL(D);renderLU(D);{const el=dlg.open&&$('rtl');if(el)el.innerHTML=rtlSVG(D)}$('rtlMain').innerHTML=rtlSVG(D,null,22);
   const pend=selOut.size||selIn.size;$('pend').hidden=!pend;
   if(pend){$('pendTxt').innerHTML=`<b>OUT</b> ${[...selOut].map(n=>esc(label(n))).join('、')||'—'}　→　<b>IN</b> ${[...selIn].map(n=>esc(label(n))).join('、')||'—'}　<span class="na">（${pName(g.period)} 残り${fmtC(g.clock)}で記録）</span>`;$('pendOk').disabled=!(selOut.size===selIn.size&&selIn.size>0)}
 }
@@ -545,6 +546,7 @@ function openEv(idx,kind){const g=S.g,old=idx==null?null:g.events[idx];kind=old?
       selOut.clear();selIn.clear();afterEdit();openPbp(old?'修正しました。':'追加しました。')}})}
 $('pbp').onclick=()=>openPbp();
 $('rtlBtn').onclick=()=>openRtl();
+$('rtlPanel').onclick=()=>openRtl();
 
 $('court').addEventListener('click',ev=>{const b=ev.target.closest('.pc');if(!b||S.g.final)return;const n=+b.dataset.no;selOut.has(n)?selOut.delete(n):selOut.add(n);render()});
 $('bench').addEventListener('click',ev=>{const b=ev.target.closest('.pc');if(!b||S.g.final)return;const n=+b.dataset.no,D=derive();
@@ -588,8 +590,8 @@ const dlg=$('dlg');
 /* ---------- Rotation Timeline ---------- */
 const RT={on:'#7d1d2c',bench:'#e9e3e4',future:'#ffffff',ink:'#1b1214',mute:'#6b5c5f',line:'#d9cfd1',now:'#1240e0'};
 function rtlPlayers(D){const on=D.on;return S.roster.filter(r=>r.dr||(D.M[r.no]&&D.M[r.no].all.length)||on.has(r.no)).slice().sort((a,b)=>a.no-b.no)}
-function rtlSVG(D,title){const g=S.g,P=Math.max(4,g.period),T=PSTART(P)+PLEN(P),now=Math.min(D.now,T),done=g.final;
-  const W=1200,nameW=128,totW=64,top=title?62:38,rowH=24,X0=nameW,PW=W-nameW-totW-8,x=t=>X0+t/T*PW;
+function rtlSVG(D,title,rh){const g=S.g,P=Math.max(4,g.period),T=PSTART(P)+PLEN(P),now=Math.min(D.now,T),done=g.final;
+  const W=1200,nameW=128,totW=64,top=title?62:38,rowH=rh||24,X0=nameW,PW=W-nameW-totW-8,x=t=>X0+t/T*PW;
   const R=rtlPlayers(D),H=top+R.length*rowH+46;const o=[];
   o.push(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" font-family="Noto Sans JP,Hiragino Sans,sans-serif"><rect width="${W}" height="${H}" fill="#fff"/>`);
   if(title)o.push(`<text x="4" y="22" font-size="17" font-weight="700" fill="${RT.ink}">${esc(title)}</text>`);

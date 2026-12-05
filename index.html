@@ -105,6 +105,13 @@ h2 span{font-weight:400;color:var(--mute);font-size:13px}
 @media(max-width:700px){.sugg{grid-template-columns:minmax(0,1fr)}}
 .tl{display:grid;gap:3px}
 tr.short td{color:var(--mute)}
+.tob{height:54px;min-width:64px;padding:0 8px;border-radius:10px;border:1px solid rgba(255,255,255,.55);background:transparent;color:#fff;font-weight:700;cursor:pointer;display:grid;place-items:center;line-height:1.05;font-size:13px;touch-action:manipulation}
+.team{flex:none}
+.pb button,.tob{flex:none}
+@media(max-width:1400px){.band{grid-template-columns:minmax(0,1fr) auto}.board{grid-column:1/-1;order:3}}
+.tob b{font-family:"Barlow Semi Condensed",sans-serif;font-size:19px}
+.tob.none{opacity:.45}
+.ptag.to{background:#e8a900;color:#1b1214;border-color:#e8a900}
 .sc.flash{animation:scfl .6s ease-out;border-radius:8px}
 @keyframes scfl{from{background:rgba(255,255,255,.45)}to{background:transparent}}
 .rkh{font-size:12px;color:var(--mute);margin:-4px 0 6px}
@@ -220,9 +227,9 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--sel);outline-of
 <header class="band">
   <div class="brand">Rotation<small id="oppLine">vs —</small></div>
   <div class="board">
-    <div class="team"><span class="lab" id="usLab">福岡大</span><span class="sc d" id="scUs">0</span><div class="pb" data-side="us"><button data-v="1">+1</button><button data-v="2">+2</button><button data-v="3">+3</button></div></div>
+    <div class="team"><span class="lab" id="usLab">福岡大</span><span class="sc d" id="scUs">0</span><div class="pb" data-side="us"><button data-v="1">+1</button><button data-v="2">+2</button><button data-v="3">+3</button></div><button class="tob" data-to="us">TO<span>残り<b id="toUs">2</b></span></button></div>
     <div class="clock"><span class="per d" id="per">Q1</span><button class="time d" id="time" title="残り時間を修正">10:00</button><button class="go" id="go">開始</button></div>
-    <div class="team"><span class="lab" id="oppLab">相手</span><span class="sc d" id="scTh">0</span><div class="pb" data-side="them"><button data-v="1">+1</button><button data-v="2">+2</button><button data-v="3">+3</button></div></div>
+    <div class="team"><span class="lab" id="oppLab">相手</span><span class="sc d" id="scTh">0</span><div class="pb" data-side="them"><button data-v="1">+1</button><button data-v="2">+2</button><button data-v="3">+3</button></div><button class="tob" data-to="them">TO<span>残り<b id="toTh">2</b></span></button></div>
   </div>
   <div class="tools"><button id="homeBtn">ホーム</button><button id="undo">取り消し</button><button id="pbp">記録の修正</button><button id="next">次のQへ</button><button id="exp">書き出し</button><button id="hist">試合一覧</button><button id="set">設定</button></div>
 </header>
@@ -386,7 +393,7 @@ function renderSugg(D){const el=$('sugg'),s=suggestions(D);if(!s||!s.ins.length)
   el.innerHTML=`<div class="sg"><b>入れる候補</b>${s.ins.map(x=>chip(x,'i')).join('')||'<span class="na">なし</span>'}</div>`}
 function render(){
   const g=S.g,D=derive();
-  $('scUs').textContent=D.us;$('scTh').textContent=D.th;
+  $('scUs').textContent=D.us;$('scTh').textContent=D.th;{const a=toLeft('us'),c=toLeft('them');$('toUs').textContent=a;$('toTh').textContent=c;document.querySelector('[data-to=us]').classList.toggle('none',!a);document.querySelector('[data-to=them]').classList.toggle('none',!c)}
   $('per').textContent=g.final?'終了':pName(g.period);
   $('time').textContent=fmtC(g.clock);
   const go=$('go');go.textContent=g.running?'停止':'開始';go.classList.toggle('stop',g.running);go.disabled=g.final;
@@ -462,16 +469,17 @@ function pbpRows(){const on=new Set();let us=0,th=0;return S.g.events.map((e,i)=
   if(e.k==='sub'){const bo=e.out.filter(n=>!on.has(n)),bi=e.in.filter(n=>on.has(n));
     if(bo.length)w='OUTの'+bo.map(label).join('、')+'はこの時点でコートにいません';else if(bi.length)w='INの'+bi.map(label).join('、')+'はこの時点ですでにコートにいます';
     e.out.forEach(n=>on.delete(n));e.in.forEach(n=>on.add(n));if(!w&&on.size>5)w='コートが'+on.size+'人になっています'}
-  else{if(e.side==='us')us+=e.v;else th+=e.v;if(on.size!==5)w='コートが'+on.size+'人のときの得点です'}
+  else if(e.k==='pts'){if(e.side==='us')us+=e.v;else th+=e.v;if(on.size!==5)w='コートが'+on.size+'人のときの得点です'}
+  else if(e.k==='to'){if(toLeft(e.side,e.p,e.cl,S.g.events.slice(0,i))<=0)w='この時点でタイムアウトの残りがありません'}
   return{e,i,us,th,w}})}
-function pbpText(e){if(e.k==='pts')return `<span class="ptag ${e.side==='us'?'us':''}">${e.side==='us'?esc(curTeam().short||curTeam().name):esc(S.g.opp||'相手')}</span>+${e.v}`;
-  if(!e.out.length)return `<span class="ptag sub">出場</span>${e.in.map(n=>esc(label(n))).join('、')}`;
+function pbpText(e){if(e.k==='to')return `<span class="ptag to">TO</span>${e.side==='us'?esc(curTeam().short||curTeam().name):esc(S.g.opp||'相手')} タイムアウト`;if(e.k==='pts')return `<span class="ptag ${e.side==='us'?'us':''}">${e.side==='us'?esc(curTeam().short||curTeam().name):esc(S.g.opp||'相手')}</span>+${e.v}`;
+  if(!e.out.length)return `<span class="ptag sub">${e.gt<=0?'スターター':'出場'}</span>${e.in.map(n=>esc(label(n))).join('、')}`;
   return `<span class="ptag sub">交代</span>OUT ${e.out.map(n=>esc(label(n))).join('、')} → IN ${e.in.map(n=>esc(label(n))).join('、')}`}
 function afterEdit(){commit();if(S.g.final)archiveCurrent()}
 function openPbp(msg0){const g=S.g,R=pbpRows(),bad=R.filter(r=>r.w).length,fin=scoreOf(g);
   openDlg(`<h3>記録の修正（プレーバイプレー）</h3><p class="note">新しい順です。「修正」で時間・選手・得点を直せます。「削除」は2回押しで確定。直した内容は「取り消し」で戻せます。${g.final?'試合終了後も修正できます。続きを記録したいときは「試合終了を取り消す」を押してください。':''}</p>
   ${bad?`<p class="msg" style="color:var(--red);font-weight:700">つじつまが合わない記録が${bad}件あります（赤い行）。</p>`:''}
-  <div class="dact" style="justify-content:flex-start;margin-top:4px"><button class="btn mar" id="pbAddP">得点を追加</button><button class="btn mar" id="pbAddS">交代を追加</button></div>
+  <div class="dact" style="justify-content:flex-start;margin-top:4px"><button class="btn mar" id="pbAddP">得点を追加</button><button class="btn mar" id="pbAddS">交代を追加</button><button class="btn mar" id="pbAddT">タイムアウトを追加</button></div>
   <p class="msg" id="pbMsg">${esc(msg0||'')}</p>
   <div>${g.final?`<div class="pbq">試合終了</div><div class="pbr end"><span class="q">${pName(g.period)} 0:00</span><span><span class="ptag end">試合終了</span>最終スコア</span><span class="sc2">${fin[0]}-${fin[1]}</span><span class="bt"><button class="btn" id="pbReopen">試合終了を取り消す</button></span></div>`:''}${R.length?R.slice().reverse().map((r,k,A)=>`${k===0||A[k-1].e.p!==r.e.p?`<div class="pbq">${pName(r.e.p)}</div>`:''}<div class="pbr${r.w?' bad':''}"><span class="q">${pName(r.e.p)} ${fmtC(r.e.cl)}</span><span>${pbpText(r.e)}${r.w?`<span class="wn">${esc(r.w)}</span>`:''}</span><span class="sc2">${r.us}-${r.th}</span><span class="bt"><button class="btn" data-pe="${r.i}">修正</button><button class="btn" data-pd="${r.i}">削除</button></span></div>`).join(''):'<p class="note">まだ記録がありません。</p>'}</div>
   <div class="dact"><button class="btn pri" id="pbClose">閉じる</button></div>`,b=>{
@@ -479,9 +487,27 @@ function openPbp(msg0){const g=S.g,R=pbpRows(),bad=R.filter(r=>r.w).length,fin=s
     {const ro=b.querySelector('#pbReopen');if(ro)ro.onclick=()=>{pushUndo('final');g.final=false;g.running=false;selOut.clear();selIn.clear();commit();archiveCurrent();wakeSync();openPbp('試合終了を取り消しました。試合画面で続きを記録できます（もう一度終えるときは「次のQへ」→「試合終了」）。')}}
     b.querySelector('#pbAddP').onclick=()=>openEv(null,'pts');
     b.querySelector('#pbAddS').onclick=()=>openEv(null,'sub');
-    b.querySelectorAll('[data-pe]').forEach(bt=>bt.onclick=()=>openEv(+bt.dataset.pe));
+    b.querySelector('#pbAddT').onclick=()=>openEv(null,'to');
+    b.querySelectorAll('[data-pe]').forEach(bt=>bt.onclick=()=>{const i=+bt.dataset.pe;isStart(i)?openStart(i):openEv(i)});
     b.querySelectorAll('[data-pd]').forEach(bt=>bt.onclick=()=>{if(bt.dataset.c!=='1'){bt.dataset.c='1';bt.textContent='本当に削除';b.querySelector('#pbMsg').textContent='もう一度押すとこの記録を削除します。';return}
       pushUndo('edit');S.g.events.splice(+bt.dataset.pd,1);selOut.clear();selIn.clear();afterEdit();openPbp('削除しました。')})})}
+function normStart(){const E=S.g.events;if(E.some(e=>e.gt>0||e.k!=='sub'))return;const on=onAt(E);S.g.events=[{k:'sub',in:[...on],out:[],gt:0,p:1,cl:Q}]}
+const isStart=i=>{const e=S.g.events[i];return e&&e.k==='sub'&&!e.out.length&&e.gt<=0&&S.g.events.findIndex(x=>x.k==='sub')===i};
+function openStart(idx){const g=S.g,old=g.events[idx],sel=new Set(old.in);let fix=true;
+  const draw=()=>{const avail=S.roster.filter(r=>r.dr||sel.has(r.no)||old.in.includes(r.no));
+    const rm=old.in.filter(n=>!sel.has(n)),ad=[...sel].filter(n=>!old.in.includes(n));
+    openDlg(`<h3>スターターを修正</h3><p class="note">試合開始時にコートにいた5人を選び直します。今のスターター：${old.in.map(label).map(esc).join('、')}</p>
+    <h4>スターター（${sel.size}/5）</h4><div class="chips">${avail.map(r=>`<button class="pchip ${sel.has(r.no)?'st':''}" data-ss="${r.no}"><b>${r.no}</b>${esc(r.name)}</button>`).join('')}</div>
+    ${rm.length&&rm.length===ad.length?`<label style="display:flex;gap:10px;align-items:flex-start;margin-top:14px;font-size:14px;cursor:pointer"><input type="checkbox" id="ssFix" ${fix?'checked':''}><span>そのあとの交代記録も入れ替える<br><span class="note">${rm.map((n,i)=>esc(label(n))+' → '+esc(label(ad[i]))).join('、')}。最初に「OUT」で記録されたところまでを書き換えます（コートにいると思って記録していたため）。</span></span></label>`:''}
+    <p class="msg" id="ssMsg" style="color:var(--red)"></p><div class="dact"><button class="btn" id="ssX">戻る</button><button class="btn mar" id="ssOk">保存</button></div>`,b=>{
+      b.querySelectorAll('[data-ss]').forEach(x=>x.onclick=()=>{const n=+x.dataset.ss;if(sel.has(n))sel.delete(n);else if(sel.size<5)sel.add(n);else{b.querySelector('#ssMsg').textContent='5人までです。先に外してください。';return}draw()});
+      {const f=b.querySelector('#ssFix');if(f)f.onchange=()=>{fix=f.checked}}
+      b.querySelector('#ssX').onclick=()=>openPbp();
+      b.querySelector('#ssOk').onclick=()=>{if(sel.size!==5){b.querySelector('#ssMsg').textContent='スターターは5人選んでください（今 '+sel.size+'人）。';return}
+        pushUndo('edit');const E=g.events,ni={k:'sub',in:[...sel],out:[],gt:old.gt,p:old.p,cl:old.cl};E[idx]=ni;let msg='スターターを修正しました。';
+        if(fix&&rm.length&&rm.length===ad.length){let c=0;rm.forEach((a,i)=>{const bb=ad[i];for(let k=idx+1;k<E.length;k++){const e=E[k];if(e.k!=='sub')continue;if(e.out.includes(a)){e.out=e.out.map(n=>n===a?bb:n);c++;break}if(e.in.includes(a))break}});if(c)msg+='あとの交代記録 '+c+'件も入れ替えました。'}
+        E.forEach(e=>{if(e.k==='pts')e.on=[...onAt(E,e)]});selOut.clear();selIn.clear();afterEdit();openPbp(msg)}})};
+  draw()}
 function openEv(idx,kind){const g=S.g,old=idx==null?null:g.events[idx];kind=old?old.k:kind;
   const d={p:old?old.p:g.period,cl:Math.ceil(old?old.cl:g.clock),side:old&&old.side||'us',v:old&&old.v||2,out:new Set(old&&old.out||[]),in:new Set(old&&old.in||[])};
   const draw=()=>{const gt=PSTART(d.p)+PLEN(d.p)-d.cl;
@@ -489,9 +515,9 @@ function openEv(idx,kind){const g=S.g,old=idx==null?null:g.events[idx];kind=old?
     const avail=S.roster.filter(r=>r.dr||on.has(r.no)||d.in.has(r.no)||d.out.has(r.no));
     const chip=(r,set,key,cls)=>`<button class="pchip ${set.has(r.no)?cls:''}" data-${key}="${r.no}"><b>${r.no}</b>${esc(r.name)}</button>`;
     const qs=[];for(let p=1;p<=maxP();p++)qs.push(`<option value="${p}"${p===d.p?' selected':''}>${pName(p)}</option>`);
-    const body=kind==='pts'?`<h4>どちらの得点</h4><div class="chips"><button class="pchip ${d.side==='us'?'on':''}" data-sd="us">${esc(curTeam().short||curTeam().name)}</button><button class="pchip ${d.side==='them'?'on':''}" data-sd="them">${esc(g.opp||'相手')}</button></div><h4>点数</h4><div class="chips">${[1,2,3].map(v=>`<button class="pchip ${d.v===v?'on':''}" data-pv="${v}"><b>+${v}</b></button>`).join('')}</div>`
+    const body=kind==='to'?`<h4>どちらのタイムアウト</h4><div class="chips"><button class="pchip ${d.side==='us'?'on':''}" data-sd="us">${esc(curTeam().short||curTeam().name)}</button><button class="pchip ${d.side==='them'?'on':''}" data-sd="them">${esc(g.opp||'相手')}</button></div>`:kind==='pts'?`<h4>どちらの得点</h4><div class="chips"><button class="pchip ${d.side==='us'?'on':''}" data-sd="us">${esc(curTeam().short||curTeam().name)}</button><button class="pchip ${d.side==='them'?'on':''}" data-sd="them">${esc(g.opp||'相手')}</button></div><h4>点数</h4><div class="chips">${[1,2,3].map(v=>`<button class="pchip ${d.v===v?'on':''}" data-pv="${v}"><b>+${v}</b></button>`).join('')}</div>`
       :`<h4>OUT（この時点でコートにいる選手）</h4><div class="chips">${avail.filter(r=>on.has(r.no)).map(r=>chip(r,d.out,'po','on')).join('')||'<span class="note">コートに選手がいません</span>'}</div><h4>IN（この時点でベンチの選手）</h4><div class="chips">${avail.filter(r=>!on.has(r.no)).map(r=>chip(r,d.in,'pi','st')).join('')}</div><p class="note">この時点のコート：${[...on].map(label).map(esc).join('、')||'なし'}（${on.size}人）</p>`;
-    openDlg(`<h3>${old?'記録を修正':kind==='pts'?'得点を追加':'交代を追加'}</h3><div class="fr"><label>Q<select class="tsel" id="evQ">${qs.join('')}</select></label><label>残り 分<input id="evM" type="number" inputmode="numeric" min="0" max="10" value="${Math.floor(d.cl/60)}" style="width:5em"></label><label>秒<input id="evS" type="number" inputmode="numeric" min="0" max="59" value="${d.cl%60}" style="width:5em"></label></div>${body}<p class="msg" id="evMsg" style="color:var(--red)"></p><div class="dact"><button class="btn" id="evX">戻る</button><button class="btn mar" id="evOk">保存</button></div>`,b=>{
+    openDlg(`<h3>${old?'記録を修正':kind==='pts'?'得点を追加':kind==='to'?'タイムアウトを追加':'交代を追加'}</h3><div class="fr"><label>Q<select class="tsel" id="evQ">${qs.join('')}</select></label><label>残り 分<input id="evM" type="number" inputmode="numeric" min="0" max="10" value="${Math.floor(d.cl/60)}" style="width:5em"></label><label>秒<input id="evS" type="number" inputmode="numeric" min="0" max="59" value="${d.cl%60}" style="width:5em"></label></div>${body}<p class="msg" id="evMsg" style="color:var(--red)"></p><div class="dact"><button class="btn" id="evX">戻る</button><button class="btn mar" id="evOk">保存</button></div>`,b=>{
       const rd=()=>{d.p=+b.querySelector('#evQ').value;const m=+b.querySelector('#evM').value||0,sc=+b.querySelector('#evS').value||0;d.cl=Math.min(PLEN(d.p),Math.max(0,m*60+sc))};
       ['#evQ','#evM','#evS'].forEach(q=>b.querySelector(q).onchange=()=>{rd();if(kind==='sub')draw()});
       b.querySelectorAll('[data-sd]').forEach(x=>x.onclick=()=>{rd();d.side=x.dataset.sd;draw()});
@@ -504,7 +530,7 @@ function openEv(idx,kind){const g=S.g,old=idx==null?null:g.events[idx];kind=old?
         if(kind==='sub'){const o=[...d.out],i2=[...d.in];if(!i2.length){er('INの選手を選んでください。');return}
           if(o.length&&o.length!==i2.length){er('OUTとINの人数をそろえてください（OUT '+o.length+'人・IN '+i2.length+'人）。');return}
           if(!o.length&&on.size+i2.length>5){er('コートが6人以上になります。OUTも選んでください。');return}}
-        pushUndo('edit');const ev=kind==='pts'?{k:'pts',side:d.side,v:d.v}:{k:'sub',in:[...d.in],out:[...d.out]};ev.p=d.p;ev.cl=d.cl;ev.gt=ngt;
+        pushUndo('edit');const ev=kind==='to'?{k:'to',side:d.side}:kind==='pts'?{k:'pts',side:d.side,v:d.v}:{k:'sub',in:[...d.in],out:[...d.out]};ev.p=d.p;ev.cl=d.cl;ev.gt=ngt;
         const E=g.events;if(old&&old.p===d.p&&Math.ceil(old.cl)===d.cl){ev.gt=old.gt;ev.cl=old.cl;E[E.indexOf(old)]=ev}
         else{if(old)E.splice(E.indexOf(old),1);let k=E.findIndex(e=>e.gt>ngt);if(k<0)k=E.length;E.splice(k,0,ev)}
         if(ev.k==='pts')ev.on=[...onAt(E,ev)];
@@ -514,18 +540,33 @@ $('pbp').onclick=()=>openPbp();
 
 $('court').addEventListener('click',ev=>{const b=ev.target.closest('.pc');if(!b||S.g.final)return;const n=+b.dataset.no;selOut.has(n)?selOut.delete(n):selOut.add(n);render()});
 $('bench').addEventListener('click',ev=>{const b=ev.target.closest('.pc');if(!b||S.g.final)return;const n=+b.dataset.no,D=derive();
-  if(D.on.size<5&&!selOut.size&&!selIn.size){pushUndo('sub');addEvent({k:'sub',in:[n],out:[]});commit();return}
+  if(D.on.size<5&&!selOut.size&&!selIn.size){pushUndo('sub');addEvent({k:'sub',in:[n],out:[]});normStart();commit();return}
   selIn.has(n)?selIn.delete(n):selIn.add(n);render()});
 $('sugg').addEventListener('click',e=>{const b=e.target.closest('[data-sg]');if(!b||S.g.final)return;const n=+b.dataset.no,set=b.dataset.sg==='o'?selOut:selIn;set.has(n)?set.delete(n):set.add(n);render()});
 $('pendX').onclick=()=>{selOut.clear();selIn.clear();render()};
-$('pendOk').onclick=()=>{if(!(selOut.size===selIn.size&&selIn.size))return;pushUndo('sub');addEvent({k:'sub',in:[...selIn],out:[...selOut]});selOut.clear();selIn.clear();commit()};
-document.querySelectorAll('.pb').forEach(el=>el.addEventListener('click',ev=>{const b=ev.target.closest('button');if(b)score(el.dataset.side,+b.dataset.v)}));
+$('pendOk').onclick=()=>{if(!(selOut.size===selIn.size&&selIn.size))return;pushUndo('sub');addEvent({k:'sub',in:[...selIn],out:[...selOut]});normStart();selOut.clear();selIn.clear();commit()};
+/* ---------- timeouts (FIBA: 前半2・後半3（Q4残り2:00以降は2まで）・延長は各1) ---------- */
+function toLeft(side,p,cl,evs){p=p||S.g.period;cl=cl==null?S.g.clock:cl;evs=evs||S.g.events;const T=evs.filter(e=>e.k==='to'&&e.side===side);
+  if(p>=5)return Math.max(0,1-T.filter(e=>e.p===p).length);
+  if(p<=2)return Math.max(0,2-T.filter(e=>e.p<=2).length);
+  let left=3-T.filter(e=>e.p===3||e.p===4).length;
+  if(p===4&&cl<=120)left=Math.min(left,2-T.filter(e=>e.p===4&&e.cl<=120).length);
+  return Math.max(0,left)}
+function recTO(side){const g=S.g;pushUndo('to');g.running=false;addEvent({k:'to',side});commit();
+  alertMsg((side==='us'?(curTeam().short||curTeam().name):(g.opp||'相手'))+' タイムアウトを記録（'+pName(g.period)+' 残り'+fmtC(g.clock)+'）。時計を止めました。間違いは「取り消し」か「記録の修正」で直せます。')}
+document.querySelectorAll('[data-to]').forEach(bt=>bt.onclick=()=>{const g=S.g,side=bt.dataset.to;if(g.final)return;
+  if(toLeft(side)>0){recTO(side);return}
+  openDlg(`<h3>タイムアウトの残りがありません</h3><p class="note">${esc(side==='us'?(curTeam().short||curTeam().name):(g.opp||'相手'))}は、このQ（または前半／後半・延長）のタイムアウトを使い切っています。それでも記録しますか。</p><div class="dact"><button class="btn" id="tx">やめる</button><button class="btn mar" id="tok">記録する</button></div>`,b=>{b.querySelector('#tx').onclick=()=>dlg.close();b.querySelector('#tok').onclick=()=>{dlg.close();recTO(side)}})});
+let lastTap={k:'',t:0};
+function tapScore(side,v){const t=performance.now(),k=side+v;if(lastTap.k===k&&t-lastTap.t<250)return;lastTap={k,t};score(side,v)}
+document.querySelectorAll('.pb').forEach(el=>{el.addEventListener('pointerdown',ev=>{const b=ev.target.closest('button');if(!b||ev.button>0)return;ev.preventDefault();tapScore(el.dataset.side,+b.dataset.v)});
+  el.addEventListener('click',ev=>{if(ev.detail!==0)return;const b=ev.target.closest('button');if(b)tapScore(el.dataset.side,+b.dataset.v)})});
 function toggleClock(){const g=S.g;if(g.final)return;if(!g.running&&g.clock<=0)return;g.running=!g.running;last=performance.now();commit()}
 $('go').onclick=toggleClock;
 $('undo').onclick=()=>{const u=undoStack.pop();if(!u)return;S.g.events=JSON.parse(u.ev);if(u.kind==='period'||u.kind==='final'){S.g.period=u.p;S.g.clock=u.c;S.g.final=u.f;S.g.running=false}selOut.clear();selIn.clear();commit()};
-let last=performance.now(),lastLocal=0;
-setInterval(()=>{const t=performance.now(),d=(t-last)/1000;last=t;const g=S.g;if(!g.running)return;g.clock=Math.max(0,g.clock-d);if(g.clock<=0){g.clock=0;g.running=false;commit();return}if(t-lastLocal>2000){lastLocal=t;saveLocal()}render()},200);
-function score(side,v){if(S.g.final)return;const D=derive();pushUndo('pts');addEvent({k:'pts',side,v,on:[...D.on]});commit();const el=$(side==='us'?'scUs':'scTh');el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash')}
+let last=performance.now(),lastLocal=0,lastFull=0;
+setInterval(()=>{const t=performance.now(),d=(t-last)/1000;last=t;const g=S.g;if(!g.running)return;g.clock=Math.max(0,g.clock-d);if(g.clock<=0){g.clock=0;g.running=false;commit();return}if(t-lastLocal>2000){lastLocal=t;saveLocal()}if(t-lastFull>=1000){lastFull=t;render()}else $('time').textContent=fmtC(g.clock)},200);
+function score(side,v){if(S.g.final)return;const D=derive();pushUndo('pts');addEvent({k:'pts',side,v,on:[...D.on]});const el=$(side==='us'?'scUs':'scTh');el.textContent=+el.textContent+v;el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash');commit()}
 document.addEventListener('keydown',e=>{if(!$('home').hidden||$('dlg').open||/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||''))return;
   if(e.code==='Space'){e.preventDefault();toggleClock();return}
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();$('undo').click();return}
@@ -554,6 +595,7 @@ function report(){
   L.push(g.date+(g.tourn?'　'+g.tourn:'')+(g.final?'':'　（'+pName(g.period)+' 残り'+fmtC(g.clock)+'時点）'));
   const qs=[];for(let p=1;p<=Math.max(4,g.period);p++){let u=0,o=0;g.events.forEach(e=>{if(e.k==='pts'&&e.p===p){if(e.side==='us')u+=e.v;else o+=e.v}});if(p<=g.period)qs.push(pName(p)+' '+u+'-'+o)}
   L.push('Q別：'+qs.join(' / '));
+  {const T=g.events.filter(e=>e.k==='to'),f=sd=>T.filter(e=>e.side===sd).map(e=>pName(e.p)+' '+fmtC(e.cl)).join('、')||'なし';if(T.length)L.push('タイムアウト：'+(t.short||t.name)+' '+f('us')+' ／ '+(g.opp||'相手')+' '+f('them'))}
   const pl=S.roster.map(r=>D.M[r.no]).filter(m=>m&&m.tot>0);
   const ea=m=>effAvg(m.r)*Math.min(g.period,4)/4;
   L.push('');L.push('■出場時間（目安との差）');
@@ -576,7 +618,8 @@ function sheets(){
   Object.entries(D.lu).filter(([k,v])=>k&&(v.sec||v.pf||v.pa)).sort(luSort).forEach(([k,v])=>{const r=luRate(v);lu.push([k.split('-').map(n=>'#'+n+' '+nm(+n)).join(' / '),fmt(v.sec),+(v.sec/60).toFixed(2),v.pf,v.pa,v.pf-v.pa,r===null?'':+r.toFixed(2)])});
   const lg=[['Q','残り時間','IN','OUT','スコア（'+(curTeam().short||curTeam().name)+'-相手）']];
   D.log.forEach(({e,us,th})=>lg.push([pName(e.p),fmt(Math.ceil(e.cl)),e.in.map(n=>'#'+n+' '+nm(n)).join('、'),e.out.map(n=>'#'+n+' '+nm(n)).join('、'),us+'-'+th]));
-  return{MIN:min,'Q別':qs,'ラインナップ':lu,'交代ログ':lg};
+  const to=[['Q','残り時間','チーム','スコア（'+(curTeam().short||curTeam().name)+'-相手）']];{let u=0,o=0;g.events.forEach(e=>{if(e.k==='pts'){if(e.side==='us')u+=e.v;else o+=e.v}else if(e.k==='to')to.push([pName(e.p),fmtC(e.cl),e.side==='us'?(curTeam().short||curTeam().name):(g.opp||'相手'),u+'-'+o])})}
+  return{MIN:min,'Q別':qs,'ラインナップ':lu,'交代ログ':lg,'タイムアウト':to};
 }
 const tsv=a=>a.map(r=>r.join('\t')).join('\n');
 $('exp').onclick=()=>{const g=S.g;

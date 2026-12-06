@@ -259,7 +259,7 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--sel);outline-of
 <dialog id="dlg"><div class="dlg" id="dlgBody"></div></dialog>
 <script>
 {
-const APPV='12/05-2';
+const APPV='12/06 同期';
 const Q=600,OT=300,HALF=1200,REG=2400,LS='lk-subs-v1';
 const ROSTER0=[[88,'Kai',1950,1],[17,'Tsuki',1860,1],[9,'Toa',1680,1],[7,'Mai',1590,1],[30,'Rei',1410,1],[10,'Raki',1320,1],[20,'Noa',1230,1],[15,'Chie',810,1],[52,'Rino',600,1],[13,'Seru',1500,1],[18,'Rai',480,1],[11,'Saku',420,1],[21,'Sun',330,1],[12,'Neo',60,1],[2,'Koko',0,1],[31,'Kou',0,1],[5,'Yura',0,0],[6,'Yuu',0,0],[14,'Hima',0,0],[28,'Rin',0,0]];
 const $=id=>document.getElementById(id);
@@ -423,7 +423,7 @@ const LH='lk-subs-hist-v1';
 function loadHist(){try{const a=JSON.parse(localStorage.getItem(LH)||'[]');return Array.isArray(a)?a:[]}catch(e){return[]}}
 function saveHist(a){try{localStorage.setItem(LH,JSON.stringify(a));return true}catch(e){return false}}
 function scoreOf(g){let us=0,th=0;for(const e of g.events)if(e.k==='pts'){if(e.side==='us')us+=e.v;else th+=e.v}return[us,th]}
-function makeRec(){const g=S.g,D=derive();const min=S.roster.filter(r=>D.M[r.no]&&D.M[r.no].tot>0).map(r=>{const m=D.M[r.no];return{no:r.no,name:r.name,min:fmt(m.tot),dec:+(m.tot/60).toFixed(2),pm:m.pm}});return Object.assign(JSON.parse(JSON.stringify(g)),{running:false,clock:Math.round(g.clock),roster:JSON.parse(JSON.stringify(S.roster)),set:Object.assign({},S.set),us:D.us,th:D.th,min,team:g.team||S.tid,teamName:curTeam().name,teamShort:curTeam().short,savedAt:new Date().toISOString()})}
+function makeRec(){const g=S.g,D=derive();const min=S.roster.filter(r=>D.M[r.no]&&D.M[r.no].tot>0).map(r=>{const m=D.M[r.no];return{no:r.no,name:r.name,min:fmt(m.tot),dec:+(m.tot/60).toFixed(2),pm:m.pm}});return Object.assign(JSON.parse(JSON.stringify(g)),{running:false,clock:Math.round(g.clock),roster:JSON.parse(JSON.stringify(S.roster)),set:Object.assign({},S.set),us:D.us,th:D.th,min,team:g.team||S.tid,teamName:curTeam().name,teamShort:curTeam().short,savedAt:g.mt||new Date().toISOString()})}
 function archiveCurrent(){const g=S.g;if(g.demo||!g.events.length)return true;const rec=makeRec();const a=loadHist().filter(x=>x.id!==g.id);a.unshift(rec);const ok=saveHist(a);markDirty(g.id);if(!ok)alertMsg('試合一覧への保存に失敗しました（端末の空き容量不足）。古い試合を削除してください。');return ok}
 function alertMsg(t){const el=$('cloud');if(el)el.textContent=t}
 const LC='lk-subs-gsheet-v1',LQ='lk-subs-gq-v1';
@@ -451,8 +451,8 @@ async function gFlush(){
   }
   saveQ();gBusy=false;renderStatus();if(!$('home').hidden&&homeView==='main')$('hSync').textContent=gMsg||'スプレッドシート連携中';
 }
-window.addEventListener('online',()=>gFlush());
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')gFlush()});
+window.addEventListener('online',()=>{gFlush();autoSync()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){gFlush();setTimeout(autoSync,300)}});
 function saveLocal(){syncTeam();try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
 const hhmm=()=>{const d=new Date();return d.getHours()+':'+String(d.getMinutes()).padStart(2,'0')};
 function renderStatus(){$('cloud').textContent=(S.g.demo?'サンプル表示中。':'この端末に保存済み。')+(gOn()?(gMsg||'スプレッドシート連携中'):'スプレッドシート未設定（設定から）')+wakeNote()}
@@ -466,7 +466,7 @@ async function wakeSync(){
 function wakeNote(){if(S.g.demo||S.g.final)return'';return wakeSt==='on'?'　画面は自動で消えません':wakeSt==='na'||wakeSt==='err'?'　※この端末は画面の自動ロックを止められません（iPadの設定で自動ロックを「しない」に）':''}
 document.addEventListener('visibilitychange',()=>{wakeSync()});
 document.addEventListener('pointerdown',()=>{if(!wakeLk&&wakeSt!=='na'&&wakeWant())wakeSync()},true);
-function commit(){saveLocal();if(!S.g.demo&&S.g.events.length)markDirty(S.g.id);render();renderStatus()}
+function commit(){if(!S.g.demo&&S.g.events.length)S.g.mt=new Date().toISOString();saveLocal();if(!S.g.demo&&S.g.events.length)markDirty(S.g.id);render();renderStatus()}
 function pushUndo(kind){undoStack.push({kind,ev:JSON.stringify(S.g.events),p:S.g.period,c:S.g.clock,f:S.g.final});if(undoStack.length>100)undoStack.shift()}
 function addEvent(e){const g=S.g;e.gt=gameTime();e.p=g.period;e.cl=g.clock;g.events.push(e)}
 /* ---------- play by play ---------- */
@@ -696,8 +696,8 @@ function settingsHtml(){const g=S.g;
   <h4>Googleスプレッドシートに保存（バックアップ）</h4>
   <p class="note">試合が自動でスプレッドシートに保存されます（バックアップと、試合×選手のMINシート用）。記録に使う端末に、保存先のURLと合言葉を入れます。</p>
   <div class="fr"><label style="flex:1 1 320px">ウェブアプリのURL<input id="gUrl" value="${esc(CFG.url||'')}" placeholder="https://script.google.com/macros/s/.../exec" autocomplete="off"></label><label>合言葉<input id="gKey" value="${esc(CFG.key||'')}" autocomplete="off" style="width:10em"></label></div>
-  <div class="dact" style="justify-content:flex-start"><button class="btn" id="gTest">接続テスト</button><button class="btn" id="gNow">今すぐ全試合を送信</button><button class="btn" id="gPull">スプレッドシートから取り込む</button></div>
-  <p class="note">「取り込む」は、この端末にない試合（または新しい記録）だけを試合一覧に追加します。アイコンを削除したときや端末を替えたときの復元に使います。チームの名簿・目安は、試合に保存された名簿から作られます。</p>
+  <div class="dact" style="justify-content:flex-start"><button class="btn" id="gTest">接続テスト</button><button class="btn" id="gNow">今すぐ全試合を送信</button><button class="btn" id="gPull">今すぐ同期</button></div>
+  <p class="note">同じURL・合言葉を入れた端末どうし（iPad・パソコンなど）で、試合・選手名簿・目安分数・チーム・大会が自動でそろいます（アプリを開いたとき・ホームに戻ったとき・設定を閉じたとき）。同じ試合が両方で直されたときは、あとに直したほうが残ります。1つの試合は1台で記録してください。「累計に入れる試合の選択」と表示中のチームは端末ごとです。</p>
   <p class="msg" id="gMsgEl"></p>
   <h4>試合</h4>
   <div class="dact" style="justify-content:flex-start"><button class="btn mar" id="sNew">新しい試合を始める</button><button class="btn" id="sBak">記録をバックアップ保存</button><label class="btn" style="display:inline-grid;place-items:center;cursor:pointer">バックアップを読み込む<input type="file" id="sLoad" accept=".json,application/json" hidden></label><button class="btn" id="sDemo">サンプルを表示</button></div>
@@ -724,12 +724,12 @@ function openSettings(){openDlg(settingsHtml(),b=>{
   b.querySelector('#sDemo').onclick=()=>{archiveCurrent();syncTeam();{const keep={teams:S.teams,tid:S.tid};S=Object.assign(demoState(),keep);migrateS()}S.g.demo=true;undoStack=[];selOut.clear();selIn.clear();commit();dlg.close()};
   b.querySelector('#sBak').onclick=()=>{const fn=`${fnTeam()}_交代記録_${S.g.date}_${(S.g.opp||'試合').replace(/[\\/:*?"<>|]/g,'')}.json`;try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download=fn;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);msg('保存しました：'+fn+'（別の端末で「バックアップを読み込む」から開けます）')}catch(e){msg('保存できませんでした。')}};
   b.querySelector('#sLoad').onchange=async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;try{const x=JSON.parse(await f.text());if(!x||!x.g||!Array.isArray(x.roster)||!Array.isArray(x.g.events))throw 0;archiveCurrent();S=x;migrateS();S.g.running=false;undoStack=[];selOut.clear();selIn.clear();commit();dlg.close()}catch(err){msg('このファイルは読み込めません（交代記録のバックアップを選んでください）。')}};
-  b.querySelector('#sClose').onclick=()=>{dlg.close();if(!$('home').hidden)renderHome()};
+  b.querySelector('#sClose').onclick=()=>{dlg.close();if(!$('home').hidden)renderHome();lastAuto=0;autoSync()};
   const gm=t=>b.querySelector('#gMsgEl').textContent=t;
   const rd=()=>{CFG.url=b.querySelector('#gUrl').value.trim();CFG.key=b.querySelector('#gKey').value.trim();saveCfg()};
   b.querySelector('#gUrl').onchange=()=>{rd();renderStatus()};b.querySelector('#gKey').onchange=()=>{rd();renderStatus()};
   b.querySelector('#gTest').onclick=async()=>{rd();if(!gOn()){gm('URLと合言葉を入力してください。');return}if(!/^https:\/\/script\.google\.com\//.test(CFG.url)){gm('URLは https://script.google.com/ で始まるものを入れてください。');return}gm('接続中…');try{await gCall({action:'ping'});gm('つながりました。');gMsg='スプレッドシート連携中';renderStatus()}catch(e){gm(e&&e.message==='key'?'合言葉が一致しません。スクリプトの KEY と同じにしてください。':'つながりませんでした。URL、デプロイ設定（アクセス：全員）、通信を確認してください。')}};
-  b.querySelector('#gPull').onclick=async()=>{rd();if(!gOn()){gm('先にURLと合言葉を入れてください。');return}gm('スプレッドシートを確認中…');gm(await gPull())};
+  b.querySelector('#gPull').onclick=async()=>{rd();if(!gOn()){gm('先にURLと合言葉を入れてください。');return}gm('同期中…');gm(await gSync())};
   b.querySelector('#gNow').onclick=async()=>{rd();if(!gOn()){gm('先にURLと合言葉を入れてください。');return}loadHist().forEach(x=>{if(!GQ.includes(x.id))GQ.push(x.id)});if(!S.g.demo&&S.g.events.length&&!GQ.includes(S.g.id))GQ.push(S.g.id);saveQ();gm('送信中…');await gFlush();gm(GQ.length?gMsg:'すべて送信しました。')};
 })}
 function confirmNew(b){const box=b.querySelector('#sList');
@@ -755,7 +755,7 @@ let homeView='main',draft=null,syncNote='';
 try{const l=document.querySelector('link[rel="apple-touch-icon"]');if(l)$('hLogo').src=l.href}catch(e){}
 const canResume=()=>!S.g.demo&&S.g.events.length>0&&!S.g.final&&teamOf(S.g)===S.tid;
 const mine=x=>teamOf(x)===S.tid;
-function showHome(){setTimeout(wakeSync,0);homeView='main';selOut.clear();selIn.clear();if(dlg.open)dlg.close();$('home').hidden=false;document.body.style.overflow='hidden';renderHome();$('home').scrollTop=0}
+function showHome(){setTimeout(wakeSync,0);setTimeout(autoSync,200);homeView='main';selOut.clear();selIn.clear();if(dlg.open)dlg.close();$('home').hidden=false;document.body.style.overflow='hidden';renderHome();$('home').scrollTop=0}
 function hideHome(){$('home').hidden=true;document.body.style.overflow='';render();renderStatus();wakeSync()}
 const LTN='lk-subs-tourn-v1';
 function loadTLall(){try{const a=JSON.parse(localStorage.getItem(LTN)||'[]');return Array.isArray(a)?a.filter(x=>x&&x.name):[]}catch(e){return[]}}
@@ -885,11 +885,60 @@ function openTMan(){
       if(bt.dataset.c!=='1'){bt.dataset.c='1';bt.textContent='本当に削除';msg(n?'「'+t+'」の'+n+'試合は「大会なし」になります（試合の記録は消えません）。もう一度押すと削除します。':'もう一度押すと「'+t+'」を削除します。');return}
       renameTourn(t,'');if(draft&&draft.tourn===t)draft.tourn='';openTMan();done()});
   })}
-async function gPull(){
-  try{const L=(await gCall({action:'list'})).games||[];const loc={};loadHist().forEach(x=>loc[x.id]=x);let n=0;
-    for(const c of L){const l=loc[c.id];if(c.id===S.g.id)continue;if(!l||String(c.savedAt)>String(l.savedAt||'')){const x=(await gCall({action:'get',id:c.id})).game;if(x&&Array.isArray(x.events)){ensureTeam(x);const h2=loadHist().filter(r=>r.id!==x.id);h2.unshift(x);saveHist(h2);n++}}}
-    saveLocal();if(!$('home').hidden)renderHome();return n?n+'試合を取り込みました（試合一覧・最近の試合に出ます）。':'取り込む試合はありません（この端末はすでに最新です）。'}
-  catch(err){return err&&err.message==='key'?'合言葉が一致しません。':'取り込めませんでした（通信・設定を確認）。'}}
+/* ---------- 端末間の同期（スプレッドシート経由） ---------- */
+const LTS='lk-subs-teamsync-v1';
+let TS=(()=>{try{const o=JSON.parse(localStorage.getItem(LTS)||'{}');return Object.assign({sig:{},at:{},del:{}},o)}catch(e){return{sig:{},at:{},del:{}}}})();
+function saveTS(){try{localStorage.setItem(LTS,JSON.stringify(TS))}catch(e){}}
+const teamPay=t=>({id:t.id,name:t.name,short:t.short||t.name,roster:t.roster||[],set:t.set||DEFSET(),tourns:loadTLall().filter(x=>teamOf(x)===t.id).map(x=>({name:x.name,added:x.added||''}))});
+const sigOf=t=>JSON.stringify(teamPay(t));
+function takeTeam(o,at){let t=S.teams.find(x=>x.id===o.id);
+  if(!t){t={id:o.id,name:o.name,short:o.short,roster:[],set:DEFSET()};S.teams.push(t)}
+  t.name=String(o.name||t.name);t.short=String(o.short||t.name);
+  t.roster.splice(0,t.roster.length,...(Array.isArray(o.roster)?o.roster:[]));t.set=Object.assign(t.set||{},DEFSET(),o.set||{});
+  if(t.id===S.tid){S.roster=t.roster;S.set=t.set}
+  const other=loadTLall().filter(x=>teamOf(x)!==t.id);try{localStorage.setItem(LTN,JSON.stringify((o.tourns||[]).map(x=>({name:x.name,added:x.added,team:t.id})).concat(other)))}catch(e){}
+  TS.sig[t.id]=sigOf(t);TS.at[t.id]=at}
+async function pushTeam(t){const at=new Date().toISOString();await gCall({action:'putteam',team:teamPay(t),updatedAt:at});TS.sig[t.id]=sigOf(t);TS.at[t.id]=at}
+function askFirst(list){return new Promise(res=>{
+  openDlg(`<h3>名簿・目安をどちらに合わせますか</h3><p class="note">この端末とスプレッドシートで、次のチームの選手名簿・目安分数が違います。どちらに合わせるか選んでください（この確認は最初の1回だけです）。</p>
+  <table><thead><tr><th>チーム</th><th class="r">この端末</th><th class="r">スプレッドシート</th></tr></thead><tbody>${list.map(x=>`<tr><td>${esc(x.loc.name)}</td><td class="r">${(x.loc.roster||[]).length}人</td><td class="r">${(x.srv.roster||[]).length}人（${esc(String(x.at).slice(0,16).replace('T',' '))} 更新）</td></tr>`).join('')}</tbody></table>
+  <div class="dact"><button class="btn" id="afL">この端末のものを使う</button><button class="btn mar" id="afS">スプレッドシートのものを使う</button></div>`,b=>{
+    b.querySelector('#afL').onclick=()=>{dlg.close();res('local')};b.querySelector('#afS').onclick=()=>{dlg.close();res('server')}})})}
+async function syncTeams(list){let ch=0;const srv={};list.forEach(x=>srv[x.id]=x);
+  for(const [id,at] of Object.entries(TS.del)){const x=srv[id];if(!x||!x.deleted&&String(at)>=String(x.updatedAt)){await gCall({action:'putteam',id,updatedAt:at,deleted:true});srv[id]={id,deleted:true,updatedAt:at}}delete TS.del[id]}
+  const first=[];
+  for(const t of S.teams.slice()){const x=srv[t.id],sig=sigOf(t),last=TS.sig[t.id];
+    if(x&&x.deleted){if(last===undefined||sig===last){if(S.teams.length>1){const wasCur=t.id===S.tid;S.teams.splice(S.teams.indexOf(t),1);if(wasCur){if(!S.g.demo&&S.g.events.length)archiveCurrent();S.tid=S.teams[0].id;const c=curTeam();S.roster=c.roster;S.set=c.set;S.g=newGame('')}ch++}}else await pushTeam(t);continue}
+    if(!x){await pushTeam(t);continue}
+    let o=null;try{o=JSON.parse(x.json)}catch(e){}if(!o)continue;
+    if(last===undefined){if(sig===JSON.stringify(o)){TS.sig[t.id]=sig;TS.at[t.id]=x.updatedAt}else first.push({t,loc:teamPay(t),srv:o,at:x.updatedAt});continue}
+    if(sig!==last){await pushTeam(t);continue}
+    if(String(x.updatedAt)>String(TS.at[t.id]||'')){takeTeam(o,x.updatedAt);ch++}}
+  if(first.length){const pick=await askFirst(first);for(const f of first){if(pick==='local')await pushTeam(f.t);else{takeTeam(f.srv,f.at);ch++}}}
+  for(const x of list){if(x.deleted||S.teams.some(t=>t.id===x.id))continue;let o=null;try{o=JSON.parse(x.json)}catch(e){}if(o){takeTeam(o,x.updatedAt);ch++}}
+  saveTS();return ch}
+let gSyncing=false;
+async function gSync(){
+  if(!gOn())return'先にURLと合言葉を入れてください。';
+  if(gSyncing)return'同期中です。';
+  if(typeof navigator!=='undefined'&&navigator.onLine===false){gMsg='通信がないため同期できません（つながったら自動で同期）';renderStatus();return gMsg}
+  gSyncing=true;let nG=0,nD=0,nT=0,note='';
+  try{syncTeam();await gFlush();
+    const R=await gCall({action:'list'}),L=R.games||[],del=new Set(R.deleted||[]);
+    {const H=loadHist(),K=H.filter(x=>!del.has(x.id));if(K.length!==H.length){nD=H.length-K.length;saveHist(K)}GQ=GQ.filter(id=>!del.has(id));saveQ();if(del.has(S.g.id)&&!S.g.running){dropCurrent(S.g.id);nD++}}
+    if(Array.isArray(R.teams))nT=await syncTeams(R.teams);else note='（名簿・目安の同期にはスクリプトの更新が必要です）';
+    const loc={};loadHist().forEach(x=>loc[x.id]=x);
+    for(const c of L){if(del.has(c.id))continue;
+      if(c.id===S.g.id&&!S.g.demo){if(!S.g.running&&String(c.savedAt)>String(S.g.mt||'')){const x=(await gCall({action:'get',id:c.id})).game;if(x&&Array.isArray(x.events)){ensureTeam(x);S.g=Object.assign(S.g,{opp:String(x.opp||''),date:String(x.date||S.g.date),tourn:String(x.tourn||''),period:+x.period||1,clock:+x.clock||0,final:!!x.final,events:x.events,mt:x.savedAt});undoStack=[];{const H=loadHist();if(H.some(r=>r.id===x.id))saveHist(H.map(r=>r.id===x.id?x:r))}nG++}}continue}
+      const l=loc[c.id];if(!l||String(c.savedAt)>String(l.savedAt||'')){const x=(await gCall({action:'get',id:c.id})).game;if(x&&Array.isArray(x.events)){ensureTeam(x);const h2=loadHist().filter(r=>r.id!==x.id);h2.unshift(x);saveHist(h2);nG++}}}
+    const rem=new Set(L.map(c=>c.id));loadHist().forEach(x=>{if(!x.demo&&!rem.has(x.id)&&!del.has(x.id))markDirty(x.id)});if(!S.g.demo&&S.g.events.length&&!rem.has(S.g.id)&&!del.has(S.g.id))markDirty(S.g.id);
+    saveLocal();gMsg='同期 '+hhmm();
+    const parts=[];if(nG)parts.push(nG+'試合を受け取りました');if(nD)parts.push(nD+'試合を削除しました');if(nT)parts.push(nT+'チームの名簿・目安を更新しました');
+    return(parts.length?parts.join('。')+'。':'この端末は最新です。')+note}
+  catch(err){gMsg=err&&err.message==='key'?'スプレッドシート：合言葉が一致しません（設定を確認）':'同期できませんでした（通信・設定を確認）';return gMsg}
+  finally{gSyncing=false;render();renderStatus();if(!$('home').hidden){renderHome()}}}
+async function gPull(){return gSync()}
+let lastAuto=0;function autoSync(){const t=Date.now();if(!gOn()||t-lastAuto<20000||S.g.running)return;lastAuto=t;gSync()}
 function changeTeam(tid){if(tid===S.tid)return;if(!S.g.demo&&S.g.events.length)archiveCurrent();switchTeam(tid);S.g=newGame('');undoStack=[];selOut.clear();selIn.clear();homeT=null;homeView='main';commit();renderHome()}
 $('hTeam').onchange=e=>changeTeam(e.target.value);
 function openTeamMan(){
@@ -898,7 +947,7 @@ function openTeamMan(){
   <div class="scroll"><table><thead><tr><th>チーム名</th><th>略称</th><th class="r">選手</th><th></th></tr></thead><tbody>${S.teams.map((t,i)=>`<tr${t.id===S.tid?' style="font-weight:700"':''}><td><input data-tn2="${i}" value="${esc(t.name)}" style="width:100%;min-width:8em"></td><td><input data-ts2="${i}" value="${esc(t.short||'')}" style="width:7em"></td><td class="r">${(t.roster||[]).length}</td><td style="white-space:nowrap"><button class="btn" data-tsave="${i}" style="height:40px">保存</button> <button class="btn" data-tmem="${i}" style="height:40px">メンバー登録</button> <button class="btn" data-tdel2="${i}" style="height:40px">削除</button></td></tr>`).join('')}</tbody></table></div>
   <p class="msg" id="tmMsg"></p><div class="dact"><button class="btn pri" id="tmClose">閉じる</button></div>`,b=>{
     const msg=t=>b.querySelector('#tmMsg').textContent=t;
-    b.querySelector('#tmClose').onclick=()=>{dlg.close();if(!$('home').hidden)renderHome();render()};
+    b.querySelector('#tmClose').onclick=()=>{dlg.close();if(!$('home').hidden)renderHome();render();lastAuto=0;autoSync()};
     b.querySelector('#tmAdd').onclick=()=>{const n=b.querySelector('#tmName').value.trim(),s=b.querySelector('#tmShort').value.trim();if(!n){msg('チーム名を入力してください。');return}if(S.teams.some(t=>t.name===n)){msg('同じ名前のチームがあります。');return}
       const id='t'+Date.now().toString(36);syncTeam();S.teams.push({id,name:n,short:s||n,roster:[],set:DEFSET()});changeTeam(id);openSettings()};
     b.querySelectorAll('[data-tsave]').forEach(bt=>bt.onclick=()=>{const i=+bt.dataset.tsave,t=S.teams[i],n=b.querySelector(`[data-tn2="${i}"]`).value.trim(),s=b.querySelector(`[data-ts2="${i}"]`).value.trim();if(!n){msg('チーム名は空にできません。');return}t.name=n;t.short=s||n;saveLocal();render();openTeamMan();if(!$('home').hidden)renderHome()});
@@ -906,7 +955,7 @@ function openTeamMan(){
     b.querySelectorAll('[data-tdel2]').forEach(bt=>bt.onclick=()=>{const i=+bt.dataset.tdel2,t=S.teams[i];if(S.teams.length<2){msg('チームが1つだけのときは削除できません。');return}
       const n=loadHist().filter(x=>teamOf(x)===t.id).length;
       if(bt.dataset.c!=='1'){bt.dataset.c='1';bt.textContent='本当に削除';msg('「'+t.name+'」の名簿と設定を削除します。'+(n?'このチームの'+n+'試合の記録は試合一覧から見えなくなります（データは消えません。同じチームを開き直すと戻ります）。':'')+'もう一度押すと削除します。');return}
-      const wasCur=t.id===S.tid;if(wasCur&&!S.g.demo&&S.g.events.length)archiveCurrent();S.teams.splice(i,1);if(wasCur){S.tid=S.teams[0].id;const c=curTeam();S.roster=c.roster;S.set=c.set;S.g=newGame('');undoStack=[]}homeT=null;saveLocal();openTeamMan();if(!$('home').hidden)renderHome();render()});
+      const wasCur=t.id===S.tid;if(wasCur&&!S.g.demo&&S.g.events.length)archiveCurrent();S.teams.splice(i,1);TS.del[t.id]=new Date().toISOString();saveTS();if(wasCur){S.tid=S.teams[0].id;const c=curTeam();S.roster=c.roster;S.set=c.set;S.g=newGame('');undoStack=[]}homeT=null;saveLocal();openTeamMan();if(!$('home').hidden)renderHome();render()});
   })}
 $('hTeamMan').onclick=openTeamMan;
 $('homeBtn').onclick=showHome;
@@ -915,7 +964,7 @@ $('demoNew').onclick=()=>{showHome();$('home').querySelector('[data-h=new]').cli
 document.addEventListener('mouseup',e=>{const b=e.target.closest&&e.target.closest('button');if(b&&!b.closest('dialog'))b.blur()});
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)&&!/claude\.ai|claudeusercontent/.test(location.host)){navigator.serviceWorker.register('sw.js').catch(()=>{})}
 try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{})}catch(e){}
-render();renderStatus();showHome();setTimeout(gFlush,1500);
+render();renderStatus();showHome();setTimeout(()=>{lastAuto=0;autoSync()},1200);
 }
 </script>
 </body>

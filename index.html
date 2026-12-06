@@ -236,7 +236,7 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--sel);outline-of
     <div class="clock"><span class="per d" id="per">Q1</span><button class="time d" id="time" title="残り時間を修正">10:00</button><button class="go" id="go">開始</button></div>
     <div class="team"><span class="lab" id="oppLab">相手</span><span class="sc d" id="scTh">0</span><div class="pb" data-side="them"><button data-v="1">+1</button><button data-v="2">+2</button><button data-v="3">+3</button></div><button class="tob" data-to="them">TO<span>残り<b id="toTh">2</b></span></button></div>
   </div>
-  <div class="tools"><button id="homeBtn">ホーム</button><button id="undo">取り消し</button><button id="pbp">記録の修正</button><button id="next">次のQへ</button><button id="exp">書き出し</button><button id="hist">試合一覧</button><button id="set">設定</button></div>
+  <div class="tools"><button id="homeBtn">ホーム</button><button id="undo">取り消し</button><button id="pbp">記録の修正</button><button id="next">次のQへ</button><button id="exp">書き出し</button><button id="hist">試合一覧</button></div>
 </header>
 <div class="demo" id="demo" hidden>サンプル試合を表示しています（数値は架空）。<button id="demoNew">新しい試合を始める</button></div>
 <div class="status"><span id="cloud">保存先を確認中</span><span class="lg"><i class="sw" style="background:var(--yel)"></i>目安−1分〜＋1分</span><span class="lg"><i class="sw" style="background:var(--red)"></i>目安＋1分超</span><span id="stintLg"></span><span class="kb">キー操作：Space 時計／Enter 交代確定／Esc 選択解除／Ctrl+Z 取り消し／1・2・3 自チーム得点／7・8・9 相手得点</span></div>
@@ -255,11 +255,11 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--sel);outline-of
   </aside>
 </main>
 <div class="pend" id="pend" hidden><div class="txt" id="pendTxt"></div><button class="btn" id="pendX">選択解除</button><button class="btn pri" id="pendOk">交代確定</button></div>
-<div class="home" id="home" hidden><div class="hband"><img id="hLogo" alt="" width="56" height="56"><div><div class="htitle">Rotation</div><div class="hsub" id="hSub">LADY KITES 出場時間・交代管理</div></div><div class="hteam"><select class="tsel" id="hTeam" aria-label="チーム"></select><button class="btn" id="hTeamMan">チームの管理</button></div><span class="hsync" id="hSync"></span></div><div class="hbody" id="hBody"></div></div>
+<div class="home" id="home" hidden><div class="hband"><img id="hLogo" alt="" width="56" height="56"><div><div class="htitle">Rotation</div><div class="hsub" id="hSub">LADY KITES 出場時間・交代管理</div></div><div class="hteam"><select class="tsel" id="hTeam" aria-label="チーム"></select><button class="btn" id="hTeamMan">チームの管理</button><button class="btn" id="hSet">設定</button></div><span class="hsync" id="hSync"></span></div><div class="hbody" id="hBody"></div></div>
 <dialog id="dlg"><div class="dlg" id="dlgBody"></div></dialog>
 <script>
 {
-const APPV='12/06 同期';
+const APPV='12/06-2';
 const Q=600,OT=300,HALF=1200,REG=2400,LS='lk-subs-v1';
 const ROSTER0=[[88,'Kai',1950,1],[17,'Tsuki',1860,1],[9,'Toa',1680,1],[7,'Mai',1590,1],[30,'Rei',1410,1],[10,'Raki',1320,1],[20,'Noa',1230,1],[15,'Chie',810,1],[52,'Rino',600,1],[13,'Seru',1500,1],[18,'Rai',480,1],[11,'Saku',420,1],[21,'Sun',330,1],[12,'Neo',60,1],[2,'Koko',0,1],[31,'Kou',0,1],[5,'Yura',0,0],[6,'Yuu',0,0],[14,'Hima',0,0],[28,'Rin',0,0]];
 const $=id=>document.getElementById(id);
@@ -436,7 +436,9 @@ function saveQ(){try{localStorage.setItem(LQ,JSON.stringify(GQ))}catch(e){}}
 async function gCall(body){
   const ctl=typeof AbortController!=='undefined'?new AbortController():null;const t=ctl?setTimeout(()=>ctl.abort(),20000):0;
   try{const r=await fetch(CFG.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({key:CFG.key},body)),signal:ctl?ctl.signal:undefined});
-    const j=await r.json();if(!j||!j.ok)throw new Error(j&&j.error||'error');return j}finally{if(t)clearTimeout(t)}}
+    const tx=await r.text();let j=null;try{j=JSON.parse(tx)}catch(e){throw new Error('notjson')}if(!j||!j.ok)throw new Error(j&&j.error||'error');return j}
+  catch(e){if(e&&e.name==='AbortError')throw new Error('timeout');if(e&&e.name==='TypeError')throw new Error('network');throw e}finally{if(t)clearTimeout(t)}}
+function gErr(e){const m=e&&e.message||'';return m==='key'?'合言葉が一致しません。Apps Scriptの3行目（KEY）と、設定の合言葉を同じにしてください。':m==='action'?'Apps Scriptが古いままです。「デプロイ」→「デプロイを管理」→ 鉛筆 → バージョン「新バージョン」→「デプロイ」をしてください。':m==='notjson'?'Apps Scriptの応答を読めませんでした。デプロイの「アクセスできるユーザー」が「全員」か、URLが /exec で終わっているか確認してください。':m==='timeout'?'時間切れです（通信が遅い）。もう一度押してください。':m==='network'?'つながりませんでした。通信と、URLが正しいか確認してください。':'同期できませんでした（'+m+'）。'}
 function markDirty(id){if(!gOn()||!id)return;if(!GQ.includes(id)){GQ.push(id);saveQ()}clearTimeout(gTimer);gTimer=setTimeout(gFlush,3000)}
 async function gFlush(){
   if(!gOn()||gBusy||!GQ.length){renderStatus();return}
@@ -728,7 +730,7 @@ function openSettings(){openDlg(settingsHtml(),b=>{
   const gm=t=>b.querySelector('#gMsgEl').textContent=t;
   const rd=()=>{CFG.url=b.querySelector('#gUrl').value.trim();CFG.key=b.querySelector('#gKey').value.trim();saveCfg()};
   b.querySelector('#gUrl').onchange=()=>{rd();renderStatus()};b.querySelector('#gKey').onchange=()=>{rd();renderStatus()};
-  b.querySelector('#gTest').onclick=async()=>{rd();if(!gOn()){gm('URLと合言葉を入力してください。');return}if(!/^https:\/\/script\.google\.com\//.test(CFG.url)){gm('URLは https://script.google.com/ で始まるものを入れてください。');return}gm('接続中…');try{await gCall({action:'ping'});gm('つながりました。');gMsg='スプレッドシート連携中';renderStatus()}catch(e){gm(e&&e.message==='key'?'合言葉が一致しません。スクリプトの KEY と同じにしてください。':'つながりませんでした。URL、デプロイ設定（アクセス：全員）、通信を確認してください。')}};
+  b.querySelector('#gTest').onclick=async()=>{rd();if(!gOn()){gm('URLと合言葉を入力してください。');return}if(!/^https:\/\/script\.google\.com\//.test(CFG.url)){gm('URLは https://script.google.com/ で始まるものを入れてください。');return}gm('接続中…');try{const pg=await gCall({action:'ping'});gm(pg.v>=2?'つながりました（スクリプトは新しい版です）。':'つながりました。ただしApps Scriptが古い版のままです。名簿・目安を同期するには、スクリプトを貼り替えて「新バージョン」でデプロイしてください。');gMsg='スプレッドシート連携中';renderStatus()}catch(e){gm(gErr(e))}};
   b.querySelector('#gPull').onclick=async()=>{rd();if(!gOn()){gm('先にURLと合言葉を入れてください。');return}gm('同期中…');gm(await gSync())};
   b.querySelector('#gNow').onclick=async()=>{rd();if(!gOn()){gm('先にURLと合言葉を入れてください。');return}loadHist().forEach(x=>{if(!GQ.includes(x.id))GQ.push(x.id)});if(!S.g.demo&&S.g.events.length&&!GQ.includes(S.g.id))GQ.push(S.g.id);saveQ();gm('送信中…');await gFlush();gm(GQ.length?gMsg:'すべて送信しました。')};
 })}
@@ -935,7 +937,7 @@ async function gSync(){
     saveLocal();gMsg='同期 '+hhmm();
     const parts=[];if(nG)parts.push(nG+'試合を受け取りました');if(nD)parts.push(nD+'試合を削除しました');if(nT)parts.push(nT+'チームの名簿・目安を更新しました');
     return(parts.length?parts.join('。')+'。':'この端末は最新です。')+note}
-  catch(err){gMsg=err&&err.message==='key'?'スプレッドシート：合言葉が一致しません（設定を確認）':'同期できませんでした（通信・設定を確認）';return gMsg}
+  catch(err){const m=gErr(err);gMsg='同期できませんでした';return m}
   finally{gSyncing=false;render();renderStatus();if(!$('home').hidden){renderHome()}}}
 async function gPull(){return gSync()}
 let lastAuto=0;function autoSync(){const t=Date.now();if(!gOn()||t-lastAuto<20000||S.g.running)return;lastAuto=t;gSync()}
@@ -959,7 +961,7 @@ function openTeamMan(){
   })}
 $('hTeamMan').onclick=openTeamMan;
 $('homeBtn').onclick=showHome;
-$('set').onclick=openSettings;
+$('hSet').onclick=openSettings;
 $('demoNew').onclick=()=>{showHome();$('home').querySelector('[data-h=new]').click()};
 document.addEventListener('mouseup',e=>{const b=e.target.closest&&e.target.closest('button');if(b&&!b.closest('dialog'))b.blur()});
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)&&!/claude\.ai|claudeusercontent/.test(location.host)){navigator.serviceWorker.register('sw.js').catch(()=>{})}
